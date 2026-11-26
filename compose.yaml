@@ -1,0 +1,12 @@
+name: cartunez-combined
+services:
+  storefront:
+    build: .
+    ports:
+      - "127.0.0.1:4180:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
