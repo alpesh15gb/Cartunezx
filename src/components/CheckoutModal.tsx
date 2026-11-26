@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, CreditCard, Truck } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { formatPrice, getProductImage } from '../data/products'
+import { studio, whatsappHref } from '../data/studio'
 import {
   choosePayment, chooseShipping, formatMoney, getCheckoutQuote, getIndianRegions, OrderRejected, placeQuote,
   prepareQuote, readCheckout, saveCheckout, shippingKey, supportedPayment, upiAddress, upiPaymentUrl, withCheckoutLock,
@@ -35,7 +36,7 @@ function checkoutError(error: unknown) {
 function OrderReceipt({ order, onDone }: { order: Extract<CheckoutRecord, { status: 'placed' }>; onDone: () => void }) {
   const awaitingUpi = order.payment === 'banktransfer'
   const payUrl = awaitingUpi && supportedPayment({ code: order.payment, title: '' }, order.total) ? upiPaymentUrl(order) : ''
-  const message = encodeURIComponent('Hi Cartunez, I have made a UPI payment for Magento order #' + order.number + '. I will attach the payment receipt.')
+  const message = `Hi Cartunez, I have made a UPI payment for Magento order #${order.number}. I will attach the payment receipt.`
   return (
     <div className="order-success">
       <div className="success-icon">{awaitingUpi ? <Clock3 size={40} /> : <CheckCircle2 size={40} />}</div>
@@ -50,10 +51,10 @@ function OrderReceipt({ order, onDone }: { order: Extract<CheckoutRecord, { stat
           <QRCodeSVG value={payUrl} size={168} marginSize={4} title="Scan with a UPI app to pay this Cartunez order" />
           <span>Payee UPI ID <strong>{upiAddress}</strong></span>
           <a className="button button-primary" href={payUrl}>Open UPI app <ArrowRight size={17} /></a>
-          <a className="text-link" href={'https://wa.me/919949695030?text=' + message} target="_blank" rel="noreferrer">Send payment receipt to Cartunez</a>
+          <a className="text-link" href={whatsappHref(message)} target="_blank" rel="noreferrer">Send payment receipt to Cartunez</a>
         </div>
       )}
-      {awaitingUpi && !payUrl && <a className="button button-outline" href="tel:+919949695030">Call Cartunez for payment details</a>}
+      {awaitingUpi && !payUrl && <a className="button button-outline" href={`tel:${studio.phone}`}>Call Cartunez for payment details</a>}
       <button className={awaitingUpi ? 'button button-outline' : 'button button-primary'} onClick={onDone}>Done</button>
     </div>
   )
@@ -217,7 +218,7 @@ export function CheckoutModal({ items, subtotal, onClose, onComplete }: Checkout
             ? <button className="button button-primary" disabled={busy} onClick={() => checkPending(record, true)}>Retry the same cart · {formatMoney(recovered.prices.grand_total)}</button>
             : <button className="button button-primary" disabled={busy} onClick={() => checkPending(record, false)}>{busy ? 'Checking Magento…' : 'Check if this cart is still open'}</button>}
           {error && <p className="checkout-error" role="alert">{error}</p>}
-          <a className="text-link" href="tel:+919949695030">Call Cartunez</a>
+          <a className="text-link" href={`tel:${studio.phone}`}>Call Cartunez</a>
         </div>
       ) : (
         <div className="checkout-layout">

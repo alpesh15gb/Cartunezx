@@ -35,6 +35,9 @@ import { ProductCard } from './components/ProductCard'
 import { QuickView } from './components/QuickView'
 import { SearchModal } from './components/SearchModal'
 import { categories, categoryImages, formatPrice, products as fallbackProducts } from './data/products'
+import { services } from './data/services'
+import { servicePath } from './data/sitePages'
+import { studio } from './data/studio'
 import { useCart } from './hooks/useCart'
 import { productMatchesVehicle, vehicleCatalog } from './lib/fitment'
 import { fetchMagentoCatalog } from './lib/magento'
@@ -47,15 +50,6 @@ const directions: { number: string; title: string; subtitle: string; image: stri
   { number: '02', title: 'Cabin & comfort', subtitle: 'TEXTURE / COVERAGE / ATMOSPHERE', image: interiorImage, category: 'interior' },
   { number: '03', title: 'Sound & technology', subtitle: 'NAVIGATION / CONNECTION / SOUND', image: audioImage, category: 'audio' },
   { number: '04', title: 'Performance & utility', subtitle: 'LIGHTING / PURPOSE / EVERYDAY USE', image: utilityImage, category: 'accessories' },
-]
-
-const services = [
-  { number: '01', name: 'Car interiors & seat covers', url: 'https://cartunez.in/services/car-interiors-seat-covers/' },
-  { number: '02', name: 'Body kits & conversions', url: 'https://cartunez.in/services/body-kits-conversions/' },
-  { number: '03', name: 'Pioneer infotainment & car audio', url: 'https://cartunez.in/services/pioneer-infotainment-car-audio/' },
-  { number: '04', name: 'Custom-fit car floor mats', url: 'https://cartunez.in/services/car-floor-mats/' },
-  { number: '05', name: 'Ambient car lighting', url: 'https://cartunez.in/services/ambient-car-lighting/' },
-  { number: '06', name: 'Performance & utility accessories', url: 'https://cartunez.in/services/performance-utility/' },
 ]
 
 function loadVehicle(): Vehicle {
@@ -287,27 +281,42 @@ export default function App() {
 
         <section className="services-section section-shell" id="services" aria-labelledby="services-title">
           <div className="section-heading"><div><span className="eyebrow">CARTUNEZ / HYDERABAD & SECUNDERABAD</span><h2 id="services-title">Your upgrade.<br /><span>The details.</span></h2></div><p>Car accessories and customisation, from the seat you settle into to the sound you take the long way home for. Explore the studio services behind every build.</p></div>
-          <div className="service-grid">{services.map((service) => <a className="service-card" key={service.number} href={service.url} target="_blank" rel="noreferrer"><span>{service.number} / EXPLORE</span><h3>{service.name}</h3><ArrowUpRight size={20} /></a>)}</div>
+          <div className="service-grid">{services.map((service, index) => <a className="service-card" key={service.slug} href={servicePath(service.slug)}><span>{String(index + 1).padStart(2, '0')} / EXPLORE</span><h3>{service.name}</h3><ArrowUpRight size={20} /></a>)}</div>
         </section>
 
         <section className="visit-section" id="visit" aria-labelledby="visit-title">
           <img className="visit-background" src={closingImage} alt="Generated silver coupe at the threshold of a midnight atelier" loading="lazy" />
           <div className="visit-shade" />
           <div className="visit-content page-width">
-            <div className="visit-heading"><span className="eyebrow">YOUR CAR / THE NEXT CHAPTER</span><h2 id="visit-title">Ready to<br /><span>make it yours?</span></h2><p>Bring the car. Bring the idea. Let’s shape what comes next.</p><div className="visit-actions"><a className="button button-primary" href="https://wa.me/919949695030?text=Hi%20CARTUNEZ!%0AI%E2%80%99d%20like%20to%20request%20a%20quote%20for%20my%20car." target="_blank" rel="noreferrer"><MessageCircle size={17} /> Start on WhatsApp</a><a className="button button-ghost" href="tel:+919949695030"><Phone size={17} /> +91 99496 95030</a></div></div>
-            <div className="visit-card"><span className="eyebrow">FIND YOUR WAY</span><h3>The S.P. Road workshop.</h3><div><MapPin size={19} /><p>Shop No. 12 & 13, Veer Hanuman Temple<br />S.P. Road, Secunderabad<br />Hyderabad, Telangana 500003</p></div><div><Headphones size={19} /><p>Mon–Sat · 11:00 AM–10:00 PM<br />Sunday · 11:30 AM–6:00 PM</p></div><div><Mail size={19} /><a href="mailto:adnan@cartunez.in">adnan@cartunez.in</a></div><a className="text-link" href="https://www.google.com/maps/search/?api=1&query=CARTUNEZ%20Shop%2012%2013%20Veer%20Hanuman%20Temple%20SP%20Road%20Secunderabad%20500003" target="_blank" rel="noreferrer">Open in Google Maps <ArrowUpRight size={16} /></a><small>Call or message before travelling to confirm timing and availability.</small></div>
+            <div className="visit-heading">
+              <span className="eyebrow">YOUR CAR / THE NEXT CHAPTER</span><h2 id="visit-title">Ready to<br /><span>make it yours?</span></h2>
+              <p>Bring the car. Bring the idea. Let’s shape what comes next.</p>
+              <div className="visit-actions"><a className="button button-primary" href="/enquire/">Request a quote <ArrowRight size={17} /></a><a className="button button-ghost" href={`tel:${studio.phone}`}><Phone size={17} /> {studio.phoneDisplay}</a></div>
+            </div>
+            <div className="visit-card">
+              <span className="eyebrow">FIND YOUR WAY</span><h3>The S.P. Road workshop.</h3>
+              <div><MapPin size={19} /><p>{studio.address.join('\n')}</p></div>
+              <div><Headphones size={19} /><p>{studio.hours.join('\n')}</p></div>
+              <div><Mail size={19} /><a href={`mailto:${studio.email}`}>{studio.email}</a></div>
+              <a className="text-link" href="/visit/">Plan your visit <ArrowUpRight size={16} /></a>
+              <small>Call or message before travelling to confirm timing and availability.</small>
+            </div>
           </div>
         </section>
 
-        <section className="commerce-benefits section-shell" aria-label="Shopping benefits"><div><Truck size={24} /><span><strong>Delivery across India</strong><small>Free on orders over ₹1,999</small></span></div><div><Wrench size={24} /><span><strong>Studio fitting</strong><small>S.P. Road, Secunderabad</small></span></div><div><ShieldCheck size={24} /><span><strong>Fitment first</strong><small>Confirmed by real specialists</small></span></div><div><MessageCircle size={24} /><span><strong>Talk to Cartunez</strong><small>+91 99496 95030</small></span></div></section>
+        <section className="commerce-benefits section-shell" aria-label="Shopping benefits"><div><Truck size={24} /><span><strong>Delivery across India</strong><small>Free on orders over ₹1,999</small></span></div><div><Wrench size={24} /><span><strong>Studio fitting</strong><small>S.P. Road, Secunderabad</small></span></div><div><ShieldCheck size={24} /><span><strong>Fitment first</strong><small>Confirmed by real specialists</small></span></div><div><MessageCircle size={24} /><span><strong>Talk to Cartunez</strong><small>{studio.phoneDisplay}</small></span></div></section>
       </main>
 
       <footer className="site-footer">
         <div className="footer-main section-shell">
           <div className="footer-brand"><Logo /><p>Good cars deserve a personal touch.<br />Customisation and accessories for Hyderabad & Secunderabad.</p><a className="footer-magento" href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Open the Magento store <ArrowUpRight size={14} /></a></div>
-          <div className="footer-links"><div><h3>Shop</h3>{categories.map((item) => <button key={item.id} onClick={() => selectCategory(item.id)}>{item.name}</button>)}</div><div><h3>Explore</h3><button onClick={() => scrollTo('craft')}>Customisation</button><button onClick={() => scrollTo('cabin-studio')}>Cabin studio</button><button onClick={() => scrollTo('services')}>Studio services</button><button onClick={() => scrollTo('visit')}>Visit the workshop</button></div><div><h3>Support</h3><button onClick={() => setFitmentOpen(true)}>Find my fit</button><a href="tel:+919949695030">+91 99496 95030</a><a href="mailto:adnan@cartunez.in">adnan@cartunez.in</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Store policies <ArrowUpRight size={12} /></a></div></div>
+          <div className="footer-links">
+            <div><h3>Shop</h3>{categories.map((item) => <button key={item.id} onClick={() => selectCategory(item.id)}>{item.name}</button>)}</div>
+            <div><h3>Explore</h3><button onClick={() => scrollTo('craft')}>Customisation</button><button onClick={() => scrollTo('cabin-studio')}>Cabin studio</button><a href="/services/">Studio services</a><a href="/visit/">Visit the workshop</a><a href="/enquire/">Request a quote</a></div>
+            <div><h3>Support</h3><button onClick={() => setFitmentOpen(true)}>Find my fit</button><a href={`tel:${studio.phone}`}>{studio.phoneDisplay}</a><a href={`mailto:${studio.email}`}>{studio.email}</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Store policies <ArrowUpRight size={12} /></a></div>
+          </div>
         </div>
-        <div className="footer-bottom section-shell"><span>© 2026 CARTUNEZ. MAKE IT YOURS.</span><div><a href="https://cartunez.in" target="_blank" rel="noreferrer">Portfolio</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Magento shop</a><span>INR / INDIA</span></div><span>CAR CUSTOMISATION · HYDERABAD & SECUNDERABAD</span></div>
+        <div className="footer-bottom section-shell"><span>© 2026 CARTUNEZ. MAKE IT YOURS.</span><div><a href="/services/">Portfolio</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Magento shop</a><span>INR / INDIA</span></div><span>CAR CUSTOMISATION · HYDERABAD & SECUNDERABAD</span></div>
       </footer>
 
       <CartDrawer open={cartOpen} items={cart.items} subtotal={cart.subtotal} onClose={() => setCartOpen(false)} onQuantity={cart.updateQuantity} onRemove={cart.removeItem} onCheckout={openCheckout} onShop={shopFromEmpty} />

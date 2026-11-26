@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import cabinFactory from '../assets/cartunez/cabin-factory.webp'
 import cabinCocoa from '../assets/cartunez/cabin-cocoa.webp'
+import { whatsappHref } from '../data/studio'
 
 interface CabinStudioProps {
   onShop: () => void
@@ -20,7 +21,7 @@ export function CabinStudio({ onShop }: CabinStudioProps) {
         <div className="cabin-points"><span>01 / Custom matting</span><span>02 / Ambient lighting</span></div>
         <div className="cabin-actions">
           <button className="button button-primary" onClick={onShop}>Shop interior <ArrowRight size={17} /></button>
-          <a className="text-link" href="https://wa.me/919949695030?text=Hi%20CARTUNEZ!%0AI%E2%80%99d%20like%20to%20discuss%20custom%20matting%20and%20ambient%20lighting%20for%20my%20car." target="_blank" rel="noreferrer">Discuss this direction <ArrowUpRight size={16} /></a>
+          <a className="text-link" href={whatsappHref('Hi CARTUNEZ!\nI’d like to discuss custom matting and ambient lighting for my car.')} target="_blank" rel="noreferrer">Discuss this direction <ArrowUpRight size={16} /></a>
         </div>
       </div>
       <div className="cabin-compare" style={{ '--split': `${position}%` } as CSSProperties}>

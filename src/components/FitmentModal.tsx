@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, ArrowUpRight, CheckCircle2, MessageCircle, Wrench } from 'lucide-react'
+import { whatsappHref } from '../data/studio'
 import { productMatchesVehicle, vehicleCatalog } from '../lib/fitment'
 import type { Product, Vehicle } from '../types'
 import { Modal } from './Modal'
@@ -40,7 +41,7 @@ export function FitmentModal({ vehicle, products, onClose, onApply }: FitmentMod
           <div className="fitment-match"><CheckCircle2 size={19} /><div><strong>{compatibleCount ? `${compatibleCount} possible ${compatibleCount === 1 ? 'match' : 'matches'} found` : 'No direct matches in the current listings'}</strong><span>{compatibleCount ? 'These products mention your vehicle. Our team confirms year, variant and fitment before purchase.' : 'Save your vehicle and ask the studio for a tailored recommendation.'}</span></div></div>
         )}
         <button className="button button-primary button-full" onClick={matched ? () => onApply(draft) : () => setMatched(true)}>{matched ? 'Save & view possible matches' : 'Find possible matches'} <ArrowRight size={17} /></button>
-        <a className="fitment-whatsapp" href={`https://wa.me/919949695030?text=${encodeURIComponent(enquiry)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Ask the fitment team on WhatsApp <ArrowUpRight size={14} /></a>
+        <a className="fitment-whatsapp" href={whatsappHref(enquiry)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Ask the fitment team on WhatsApp <ArrowUpRight size={14} /></a>
         <span className="form-disclaimer">Always confirm fitment with a Cartunez specialist before purchase.</span>
       </div>
     </Modal>

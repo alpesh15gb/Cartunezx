@@ -51,9 +51,9 @@ svg { flex-shrink: 0; }
 .brand-image { width: 116px; height: 77px; object-fit: contain; }
 .brand-compact .brand-image { width: 92px; height: 61px; }
 .desktop-nav { display: flex; align-items: center; justify-content: center; gap: 25px; flex: 1; }
-.desktop-nav button { position: relative; height: 84px; padding: 0; color: #aeb6c2; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.desktop-nav :is(button, a) { position: relative; height: 84px; padding: 0; display: inline-flex; align-items: center; color: #aeb6c2; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .desktop-nav button::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--accent); content: ''; transform: scaleX(0); transition: transform 0.2s ease; }
-.desktop-nav button:hover, .desktop-nav button.active { color: #fff; }
+.desktop-nav :is(button, a):hover, .desktop-nav button.active { color: #fff; }
 .desktop-nav button.active::after { transform: scaleX(1); }
 .header-actions { display: flex; align-items: center; gap: 7px; }
 .fitment-button { height: 39px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; color: #fff; background: rgba(217, 20, 36, 0.1); border: 1px solid rgba(217, 20, 36, 0.55); border-radius: 3px; font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -544,7 +544,7 @@ svg { flex-shrink: 0; }
 .mobile-nav { position: absolute; top: 0; bottom: 0; left: 0; width: min(390px, 90%); padding: 20px 23px 35px; overflow-y: auto; background: #0b0e14; border-right: 1px solid var(--line-strong); }
 .mobile-nav-head { margin-bottom: 25px; display: flex; align-items: center; justify-content: space-between; }
 .mobile-nav-label { margin: 22px 0 10px; display: block; color: #596474; font-size: 8px; font-weight: 750; letter-spacing: 0.13em; }
-.mobile-nav > button { width: 100%; min-height: 47px; padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #dce2ea; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+.mobile-nav > :is(button, a) { width: 100%; min-height: 47px; padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #dce2ea; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
 .mobile-nav > button small { color: #667182; font-size: 8px; }
 .mobile-nav > .mobile-nav-fit { margin-top: 25px; padding: 0 13px; justify-content: flex-start; color: #fff; background: var(--accent); border: 0; font-size: 10px; font-weight: 700; }
 .mobile-nav > .mobile-nav-search { min-height: 42px; justify-content: flex-start; color: #8f99a8; border-bottom: 0; font-size: 10px; }
@@ -556,7 +556,7 @@ svg { flex-shrink: 0; }
   .page-width, .section-shell { width: min(1360px, calc(100% - 64px)); }
   .site-header { padding-inline: 32px; gap: 22px; }
   .desktop-nav { gap: 17px; }
-  .desktop-nav button { font-size: 11px; }
+  .desktop-nav :is(button, a) { height: 100%; font-size: 11px; }
   .hero-grid { grid-template-columns: minmax(320px, 0.8fr) minmax(470px, 1.2fr); gap: 35px; }
   .hero-copy h1 { font-size: clamp(70px, 7.6vw, 94px); }
   .showroom-control-row { gap: 11px; }

@@ -1,10 +1,24 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App'
+import { getSitePage } from './data/sitePages'
 import './styles.css'
+import './studio.css'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)
+async function mount() {
+  const root = document.getElementById('root')!
+  const page = getSitePage(window.location.pathname)
+
+  if (page) {
+    const { SitePageView } = await import('./components/SitePages')
+    document.title = page.title
+    const content = <React.StrictMode><SitePageView page={page} /></React.StrictMode>
+    if (root.hasChildNodes()) ReactDOM.hydrateRoot(root, content)
+    else ReactDOM.createRoot(root).render(content)
+    return
+  }
+
+  const { default: App } = await import('./App')
+  ReactDOM.createRoot(root).render(<React.StrictMode><App /></React.StrictMode>)
+}
+
+void mount()

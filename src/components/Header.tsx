@@ -44,7 +44,8 @@ export function Header({ departmentCounts, itemCount, activeCategory, onCategory
           <button onClick={() => navigate('craft')}>Customisation</button>
           <button className={activeCategory === 'all' ? 'active' : ''} onClick={() => selectCategory('all')}>Shop</button>
           <button onClick={() => navigate('categories')}>Departments</button>
-          <button onClick={() => navigate('visit')}>Visit us</button>
+          <a href="/services/">Services</a>
+          <a href="/visit/">Visit us</a>
         </nav>
         <div className="header-actions">
           <button className="fitment-button" onClick={onFitment}><Wrench size={15} /> Find my fit</button>
@@ -63,7 +64,9 @@ export function Header({ departmentCounts, itemCount, activeCategory, onCategory
             <span className="mobile-nav-label">EXPLORE CARTUNEZ</span>
             <button onClick={() => navigate('craft')}>Customisation <ArrowUpRight size={18} /></button>
             <button onClick={() => selectCategory('all')}>Shop all accessories <ArrowUpRight size={18} /></button>
-            <button onClick={() => navigate('visit')}>Visit the studio <ArrowUpRight size={18} /></button>
+            <a href="/services/">Studio services <ArrowUpRight size={18} /></a>
+            <a href="/visit/">Visit the studio <ArrowUpRight size={18} /></a>
+            <a href="/enquire/">Request a quote <ArrowUpRight size={18} /></a>
             <span className="mobile-nav-label">SHOP BY DEPARTMENT</span>
             {categories.map((category) => (
               <button key={category.id} onClick={() => selectCategory(category.id)}><span>{category.name}</span><small>{departmentCounts.get(category.id) ?? 0} products</small></button>
