@@ -1,4 +1,5 @@
 import { categories, getCategoryName } from '../data/products'
+import { getProductType, getProductTypeFor, typeInDepartment } from './catalogTaxonomy'
 import { vehicleCatalog } from './fitment'
 import type { Category, Product, SortOption, Vehicle } from '../types'
 
@@ -7,25 +8,28 @@ export const budgets = [2000, 5000, 10000, 25000, 50000]
 export interface CatalogFilters {
   query: string
   category: Category | 'all'
+  productType: string | null
   maxPrice: number | null
   vehicle: Vehicle | null
   sort: SortOption
 }
 
 export const defaultFilters: CatalogFilters = {
-  query: '', category: 'all', maxPrice: null, vehicle: null, sort: 'featured',
+  query: '', category: 'all', productType: null, maxPrice: null, vehicle: null, sort: 'featured',
 }
 
 export function readCatalogFilters(search: string): CatalogFilters {
   const params = new URLSearchParams(search)
-  const category = categories.find((item) => item.id === params.get('category'))
+  const category = categories.find((item) => item.id === params.get('category'))?.id ?? 'all'
+  const productType = getProductType(params.get('type'))
   const maximum = Number(params.get('max'))
   const sort = params.get('sort')
   const [make, model, year] = (params.get('vehicle') || '').split('~')
   const validVehicle = Object.hasOwn(vehicleCatalog, make) && vehicleCatalog[make].includes(model) && /^\d{4}$/.test(year)
   return {
     query: params.get('q') || '',
-    category: category?.id ?? 'all',
+    category,
+    productType: productType && typeInDepartment(productType, category) ? productType.id : null,
     maxPrice: budgets.includes(maximum) ? maximum : null,
     sort: sort === 'price-low' || sort === 'price-high' ? sort : 'featured',
     vehicle: validVehicle ? { make, model, year } : null,
@@ -36,6 +40,7 @@ export function writeCatalogFilters(url: URL, filters: CatalogFilters) {
   const values = {
     q: filters.query.trim(),
     category: filters.category === 'all' ? '' : filters.category,
+    type: filters.productType,
     max: filters.maxPrice?.toString(),
     sort: filters.sort === 'featured' ? '' : filters.sort,
     vehicle: filters.vehicle ? [filters.vehicle.make, filters.vehicle.model, filters.vehicle.year].join('~') : '',
@@ -55,7 +60,7 @@ export function indexCatalog(products: Product[]) {
   return products.map((product) => {
     const name = normalize(product.name)
     const sku = normalize(product.sku).replaceAll(' ', '')
-    const keywords = normalize([product.name, product.sku, product.brand, getCategoryName(product.category), ...product.fitment].join(' '))
+    const keywords = normalize([product.name, product.sku, product.brand, getCategoryName(product.category), getProductTypeFor(product)?.label, ...product.fitment].join(' '))
     return { product, name, compactName: name.replaceAll(' ', ''), sku, keywords }
   })
 }

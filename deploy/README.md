@@ -24,6 +24,7 @@ If port 4180 is occupied, use a free loopback port in both `compose.yaml` and `d
 
 ```sh
 docker compose ps
+curl -fsS http://127.0.0.1:4180/shop/ | grep -F 'href="https://cartunez.in/shop/"'
 curl -fsS http://127.0.0.1:4180/services/car-interiors-seat-covers/ | grep -F '/storefront/assets/'
 curl -fsS http://127.0.0.1:4180/enquire/ | grep -F '/storefront/assets/'
 curl -fsS http://127.0.0.1:4180/sitemap.xml
@@ -57,6 +58,8 @@ Keep the existing portfolio `location /` during this transition. If the vhost ha
 
 ```sh
 curl -fsS https://cartunez.in/ | grep -F '/storefront/assets/'
+curl -fsS https://cartunez.in/shop/ | grep -F 'href="https://cartunez.in/shop/"'
+curl -fsSI 'https://cartunez.in/shop?category=audio'
 curl -fsS https://cartunez.in/services/ | grep -F '/storefront/assets/'
 curl -fsS https://cartunez.in/services/car-interiors-seat-covers/ | grep -F '/storefront/assets/'
 curl -fsS https://cartunez.in/visit/ | grep -F '/storefront/assets/'
@@ -69,7 +72,7 @@ curl -fsS https://cartunez.in/graphql \
   --data '{"query":"{ storeConfig { store_code default_display_currency_code } }"}'
 ```
 
-The slashless page should return `301` with a `Location` ending in `/visit/`. If you need to check the origin independently from the public hostname, add `--resolve cartunez.in:443:127.0.0.1` to the HTTPS requests on the host.
+Slashless pages should return `301` to their trailing-slash URLs. The shop redirect preserves `?category=audio`. To check the origin independently from the public hostname, add `--resolve cartunez.in:443:127.0.0.1` to the HTTPS requests on the host.
 
 After testing all service pages, workshop directions, and the enquiry form, back up the vhost and replace the old portfolio `location /` with the following block. Remove other locations from this vhost that only proxy assets for the old portfolio. Test and reload Nginx again. Once the vhost has no remaining references to the old portfolio upstream and smoke checks pass, stop its container. Keep its image and backup config for rollback.
 

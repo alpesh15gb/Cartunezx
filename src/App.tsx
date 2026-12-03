@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ArrowUpRight, CarFront, ChevronDown, LayoutGrid, Plus, Search, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import craftImage from './assets/cartunez/craft.webp'
 import { CabinStudio } from './components/CabinStudio'
 import { CarShowcase } from './components/CarShowcase'
@@ -8,17 +8,17 @@ import { CheckoutModal } from './components/CheckoutModal'
 import { FitmentModal } from './components/FitmentModal'
 import { Header } from './components/Header'
 import { SiteFooter } from './components/SiteFooter'
-import { ProductCard } from './components/ProductCard'
+import { ShopCatalogue, ShopDepartments, focusProducts } from './components/ShopCatalogue'
 import { QuickView } from './components/QuickView'
 import { SearchModal } from './components/SearchModal'
-import { categories, categoryImages, formatPrice, getCategoryName, products as fallbackProducts } from './data/products'
+import { products as fallbackProducts } from './data/products'
 import { services } from './data/services'
 import { servicePath } from './data/sitePages'
 import { useCart } from './hooks/useCart'
-import { budgets, defaultFilters, indexCatalog, readCatalogFilters, searchCatalog, writeCatalogFilters, type CatalogFilters } from './lib/catalogDiscovery'
-import { productMatchesVehicle, vehicleCatalog } from './lib/fitment'
+import { defaultFilters, indexCatalog, readCatalogFilters, searchCatalog, writeCatalogFilters, type CatalogFilters } from './lib/catalogDiscovery'
+import { vehicleCatalog } from './lib/fitment'
 import { fetchMagentoCatalog } from './lib/magento'
-import type { Category, Product, SortOption, Vehicle } from './types'
+import type { Product, Vehicle } from './types'
 
 import './storefront.css'
 import './discovery.css'
@@ -33,53 +33,36 @@ function loadVehicle(): Vehicle | null {
   return null
 }
 
-export default function App() {
+export default function App({ shopPage = false }: { shopPage?: boolean }) {
   const cart = useCart()
   const [catalog, setCatalog] = useState<Product[]>(fallbackProducts)
   const [catalogMode, setCatalogMode] = useState<'connecting' | 'live' | 'offline'>('connecting')
   const [filters, setFilters] = useState(defaultFilters)
-  const [restored, setRestored] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(8)
-  const [quickProduct, setQuickProduct] = useState<Product | null>(null)
+  const [visibleCount, setVisibleCount] = useState(12)
+  const [sku, setSku] = useState<string | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [fitmentOpen, setFitmentOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [savedVehicle, setVehicle] = useState<Vehicle | null>(null)
-  const { query, category, maxPrice, sort } = filters
   const vehicle = filters.vehicle ?? savedVehicle
+  const quickProduct = sku ? catalog.find(item => item.sku.toLowerCase() === sku.toLowerCase()) ?? null : null
 
   useEffect(() => {
-    function restoreFilters() {
+    function restoreLocation() {
       setFilters(readCatalogFilters(window.location.search))
-      setVisibleCount(8)
+      setSku(new URLSearchParams(window.location.search).get('sku'))
     }
-    restoreFilters()
-    setRestored(true)
+    restoreLocation()
     setVehicle(loadVehicle())
-    window.addEventListener('popstate', restoreFilters)
+    window.addEventListener('popstate', restoreLocation)
     const fragment = window.location.hash.slice(1)
-    const target = fragment ? document.getElementById(fragment) : null
-    target?.scrollIntoView({ behavior: 'instant' })
-    if (fragment === 'shop') target?.focus({ preventScroll: true })
-    return () => window.removeEventListener('popstate', restoreFilters)
+    document.getElementById(fragment)?.scrollIntoView({ behavior: 'instant' })
+    return () => window.removeEventListener('popstate', restoreLocation)
   }, [])
 
   useEffect(() => {
-    if (!restored) return
-    const persist = () => {
-      const url = writeCatalogFilters(new URL(window.location.href), filters)
-      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
-    }
-    const timer = window.setTimeout(persist, 180)
-    window.addEventListener('pagehide', persist)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('pagehide', persist)
-    }
-  }, [filters, restored])
-
-  useEffect(() => {
+    if (!shopPage) return
     let active = true
     fetchMagentoCatalog()
       .then((items) => {
@@ -95,37 +78,41 @@ export default function App() {
         if (active) setCatalogMode('offline')
       })
     return () => { active = false }
-  }, [])
+  }, [shopPage])
 
   const searchIndex = useMemo(() => indexCatalog(catalog), [catalog])
-  const searchResults = useMemo(() => searchCatalog(searchIndex, query), [searchIndex, query])
-  const filteredProducts = useMemo(() => {
-    const sorted = searchResults.filter((product) =>
-      (category === 'all' || product.category === category) &&
-      (maxPrice === null || product.price <= maxPrice) &&
-      (!filters.vehicle || productMatchesVehicle(product, filters.vehicle)),
-    )
-    if (sort === 'price-low') sorted.sort((a, b) => a.price - b.price)
-    if (sort === 'price-high') sorted.sort((a, b) => b.price - a.price)
-    return sorted
-  }, [searchResults, category, maxPrice, sort, filters.vehicle])
+  const searchResults = useMemo(() => searchCatalog(searchIndex, filters.query), [searchIndex, filters.query])
 
-  const visibleProducts = filteredProducts.slice(0, visibleCount)
-
-  function updateFilters(changes: Partial<CatalogFilters>) {
-    setFilters((current) => ({ ...current, ...changes }))
-    setVisibleCount(8)
+  function updateFilters(changes: Partial<CatalogFilters>, push = false) {
+    const next = { ...filters, ...changes }
+    const url = writeCatalogFilters(new URL(window.location.href), next)
+    if (push) url.hash = 'products'
+    if (url.href !== window.location.href) {
+      if (push) window.history.pushState(null, '', url)
+      else window.history.replaceState(window.history.state, '', url)
+    }
+    setFilters(next)
+    setVisibleCount(12)
   }
 
-  function scrollToShop() {
-    const shop = document.getElementById('shop')
-    shop?.focus({ preventScroll: true })
-    shop?.scrollIntoView({ block: 'start' })
+  function openProduct(product: Product) {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('sku') !== product.sku) {
+      url.searchParams.set('sku', product.sku)
+      window.history.pushState({ cartunezProduct: true }, '', url)
+    }
+    setSku(product.sku)
   }
 
-  function selectCategory(next: Category | 'all') {
-    updateFilters({ category: next })
-    scrollToShop()
+  function closeProduct() {
+    setSku(null)
+    if (window.history.state?.cartunezProduct) {
+      window.history.back()
+    } else {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('sku')
+      window.history.replaceState(window.history.state, '', url)
+    }
   }
 
   function addToCart(product: Product, options: { finish?: string; size?: string; quantity?: number; price?: number } = {}) {
@@ -142,11 +129,7 @@ export default function App() {
     }
     setFitmentOpen(false)
     updateFilters({ vehicle: showMatches ? next : null })
-    scrollToShop()
-  }
-
-  function resetFilters() {
-    updateFilters({ ...defaultFilters, sort })
+    focusProducts()
   }
 
   function openCheckout() {
@@ -157,121 +140,50 @@ export default function App() {
   function shopFromEmpty() {
     setCartOpen(false)
     setCheckoutOpen(false)
-    selectCategory('all')
+    if (!shopPage) window.location.assign('/shop/')
+    else {
+      updateFilters(defaultFilters)
+      focusProducts()
+    }
   }
-
-  const activeFilters: { label: string; remove: Partial<CatalogFilters> }[] = []
-  if (query.trim()) activeFilters.push({ label: `“${query.trim()}”`, remove: { query: '' } })
-  if (category !== 'all') activeFilters.push({ label: getCategoryName(category), remove: { category: 'all' } })
-  if (maxPrice !== null) activeFilters.push({ label: `Up to ${formatPrice(maxPrice)}`, remove: { maxPrice: null } })
-  if (filters.vehicle) activeFilters.push({ label: `Listings for ${filters.vehicle.make} ${filters.vehicle.model}`, remove: { vehicle: null } })
 
   return (
     <div className="app" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header onSearch={() => setSearchOpen(true)} onCart={() => setCartOpen(true)} />
-
+      <Header page={shopPage ? 'shop' : undefined} onSearch={shopPage ? () => setSearchOpen(true) : undefined} onCart={() => setCartOpen(true)} />
       <main id="main">
-        <CarShowcase onShop={() => selectCategory('all')} />
-
-        <section className="store-catalog" id="shop" tabIndex={-1} aria-labelledby="shop-title">
-          <noscript>
-            <style>{'.store-catalog > .section-shell, .cover-showroom-button {display:none}'}</style>
-            <div className="page-width"><h2>Shop accessories</h2><p>Open our online store to browse products and check out.</p><a className="button button-primary" href="https://shop.cartunez.in/">Open the Cartunez shop</a></div>
-          </noscript>
-          <div className="section-shell">
-            <div className="catalog-heading">
-              <h2 id="shop-title">Shop accessories</h2>
-              <form className="catalog-search" role="search" aria-label="Accessory catalogue" onSubmit={(event) => event.preventDefault()}>
-                <Search size={19} aria-hidden="true" />
-                <input type="search" value={query} aria-label="Search the catalogue" placeholder="Product, vehicle or part number" onChange={(event) => updateFilters({ query: event.target.value })} />
-              </form>
-              <button className="vehicle-picker" onClick={() => setFitmentOpen(true)}>
-                <CarFront size={19} />
-                {vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Choose your vehicle'}
-                <ChevronDown size={15} />
-              </button>
+        {shopPage ? <ShopCatalogue filters={filters} searchResults={searchResults} catalogMode={catalogMode} vehicle={vehicle}
+          visibleCount={visibleCount} updateFilters={updateFilters} showMore={() => setVisibleCount(count => count + 12)}
+          onVehicle={() => setFitmentOpen(true)} onQuickView={openProduct} onAdd={addToCart}
+          missingSku={catalogMode !== 'connecting' && !quickProduct ? sku : null} onDismissSku={closeProduct} /> : <>
+          <CarShowcase />
+          <div className="home-categories" id="shop"><div className="section-shell"><ShopDepartments /></div></div>
+          <section className="workshop-overview section-shell" id="services" aria-labelledby="services-title">
+            <div className="workshop-photo" id="builds"><img src={craftImage} alt="Design study of leather trim being fitted by hand" loading="lazy" /></div>
+            <div className="workshop-directory" id="craft">
+              <h2 id="services-title"><a href="/services/">Workshop services</a></h2>
+              <p>Plan your installation with our team on S.P. Road, Secunderabad.</p>
+              <ul>{services.map((service) => (
+                <li key={service.slug} id={['#bodykits', '#audio', '#performance'].includes(service.homeAnchor) ? service.homeAnchor.slice(1) : undefined}>
+                  <a href={servicePath(service.slug)}>{service.name}<ArrowUpRight size={17} /></a>
+                </li>
+              ))}</ul>
+              <a className="button button-primary" id="standard" href="/enquire/">Request a quote <ArrowRight size={16} /></a>
             </div>
-            <div className="catalog-departments" id="categories" role="group" aria-label="Filter by category">
-              <button className="department-choice" aria-pressed={category === 'all'} onClick={() => updateFilters({ category: 'all' })}>
-                <span className="department-art all-departments"><LayoutGrid size={24} strokeWidth={1.5} /></span>
-                <span>All products</span>
-              </button>
-              {categories.map((item) => (
-                <button className="department-choice" key={item.id} aria-pressed={category === item.id} onClick={() => updateFilters({ category: item.id })}>
-                  <span className="department-art"><img src={categoryImages[item.id]} alt="" loading="lazy" /></span>
-                  <span>{item.name}</span>
-                </button>
-              ))}
-            </div>
-            <div className="catalog-controls">
-              <div className="catalog-results">
-                <span role="status">{catalogMode === 'connecting' ? 'Updating catalogue…' : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'product' : 'products'}`}</span>
-              </div>
-              <div className="catalog-selects">
-                <label className="catalog-sort"><span>Budget</span>
-                  <select aria-label="Maximum price" value={maxPrice ?? ''} onChange={(event) => updateFilters({ maxPrice: Number(event.target.value) || null })}>
-                    <option value="">Any price</option>
-                    {budgets.map((price) => <option key={price} value={price}>Up to {formatPrice(price)}</option>)}
-                  </select>
-                </label>
-                <label className="catalog-sort"><span>Sort</span>
-                  <select aria-label="Sort by" value={sort} onChange={(event) => updateFilters({ sort: event.target.value as SortOption })}>
-                    <option value="featured">{query.trim() ? 'Relevance' : 'Featured'}</option>
-                    <option value="price-low">Lowest price</option>
-                    <option value="price-high">Highest price</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-            {activeFilters.length > 0 && <div className="catalog-active-filters" role="group" aria-label="Active filters">
-              {activeFilters.map(({ label, remove }) => (
-                <button key={Object.keys(remove)[0]} className="filter-remove" aria-label={`Remove filter ${label}`} onClick={() => updateFilters(remove)}>
-                  <span>{label}</span> <X size={14} aria-hidden="true" />
-                </button>
-              ))}
-              {activeFilters.length > 1 && <button className="catalog-clear" onClick={resetFilters}>Clear all</button>}
-            </div>}
-            {catalogMode === 'offline' && <p className="catalog-notice" role="status">Showing a saved selection. Prices and availability are checked at checkout.</p>}
-            {visibleProducts.length ? (
-              <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickProduct} onAdd={addToCart} />)}</div>
-            ) : catalogMode !== 'connecting' && (
-              <div className="catalog-empty">
-                <h3>No products match this selection</h3>
-                <p>{query.trim() ? 'Try a shorter product name or part number.' : 'Remove a filter to see more of the catalogue.'}</p>
-                <button onClick={resetFilters}>View all products <ArrowRight size={16} /></button>
-              </div>
-            )}
-            {visibleCount < filteredProducts.length && <div className="catalog-more"><span>Showing {visibleProducts.length} of {filteredProducts.length}</span><button onClick={() => setVisibleCount((count) => count + 8)}>Show more products <Plus size={16} /></button></div>}
-          </div>
-        </section>
+          </section>
 
-        <section className="workshop-overview section-shell" id="services" aria-labelledby="services-title">
-          <div className="workshop-photo" id="builds"><img src={craftImage} alt="Design study of leather trim being fitted by hand" loading="lazy" /></div>
-          <div className="workshop-directory" id="craft">
-            <h2 id="services-title"><a href="/services/">Workshop services</a></h2>
-            <p>Plan your installation with our team on S.P. Road, Secunderabad.</p>
-            <ul>{services.map((service) => (
-              <li key={service.slug} id={['#bodykits', '#audio', '#performance'].includes(service.homeAnchor) ? service.homeAnchor.slice(1) : undefined}>
-                <a href={servicePath(service.slug)}>{service.name}<ArrowUpRight size={17} /></a>
-              </li>
-            ))}</ul>
-            <a className="button button-primary" id="standard" href="/enquire/">Request a quote <ArrowRight size={16} /></a>
-          </div>
-        </section>
-
-        <CabinStudio onShop={() => selectCategory('interior')} />
+          <CabinStudio />
+        </>}
       </main>
-
       <SiteFooter />
 
       <CartDrawer open={cartOpen} items={cart.items} subtotal={cart.subtotal} onClose={() => setCartOpen(false)} onQuantity={cart.updateQuantity} onRemove={cart.removeItem} onCheckout={openCheckout} onShop={shopFromEmpty} />
-      <QuickView key={quickProduct?.id || 'quick-view'} product={quickProduct} onClose={() => setQuickProduct(null)} onAdd={addToCart} />
-      {searchOpen && <SearchModal index={searchIndex} catalogMode={catalogMode} initialQuery={query} onClose={() => setSearchOpen(false)} onSearch={(nextQuery, product) => {
+      <QuickView key={quickProduct?.id || 'quick-view'} product={quickProduct} onClose={closeProduct} onAdd={addToCart} vehicle={vehicle} liveStock={catalogMode === 'live'} />
+      {searchOpen && <SearchModal index={searchIndex} catalogMode={catalogMode} initialQuery={filters.query} onClose={() => setSearchOpen(false)} onSearch={(nextQuery, product) => {
         updateFilters({ ...defaultFilters, query: nextQuery.trim() })
         setSearchOpen(false)
-        scrollToShop()
-        if (product) setQuickProduct(product)
+        if (product) openProduct(product)
+        else focusProducts()
       }} />}
       {fitmentOpen && <FitmentModal vehicle={vehicle} products={catalog} onClose={() => setFitmentOpen(false)} onApply={viewVehicleMatches} />}
       {checkoutOpen && <CheckoutModal items={cart.items} subtotal={cart.subtotal} onClose={() => setCheckoutOpen(false)} onComplete={(items) => { cart.removeOrderedItems(items); setCheckoutOpen(false) }} />}

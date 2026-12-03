@@ -11,7 +11,7 @@ location ^~ /storefront/ {
     proxy_pass http://127.0.0.1:4180;
 }
 
-location ~ ^/(?:services(?:/[a-z0-9-]+)?/?|visit/?|enquire/?|robots\.txt|sitemap\.xml)$ {
+location ~ ^/(?:shop/?|services(?:/[a-z0-9-]+)?/?|visit/?|enquire/?|robots\.txt|sitemap\.xml)$ {
     proxy_pass http://127.0.0.1:4180;
     proxy_cache off;
     proxy_intercept_errors off;

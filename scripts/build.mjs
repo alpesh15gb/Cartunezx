@@ -59,7 +59,7 @@ try {
   await writeFile(resolve(output, 'index.html'), pageTemplate('src/App.tsx', renderHome()), 'utf8')
   for (const page of pages) {
     const folder = resolve(output, '.' + page.path)
-    const html = pageTemplate('src/components/SitePages.tsx', page.markup)
+    const html = pageTemplate(page.entry, page.markup)
       .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(page.title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, () => `<meta name="description" content="${escapeHtml(page.description)}" />`)
       .replace('href="https://cartunez.in/"', () => `href="${new URL(page.path, publicOrigin)}"`)
@@ -79,10 +79,10 @@ try {
   ].join('\n'))
   await writeFile(resolve(output, 'robots.txt'), [
     'User-Agent: *', 'Allow: /',
-    ...['/app', '/admin', '/store', '/healthz', '/release.json'].map((path) => `Disallow: ${path}`),
+    ...['/app', '/admin', '/store$', '/store/', '/healthz', '/release.json'].map((path) => `Disallow: ${path}`),
     `Sitemap: ${publicOrigin}/sitemap.xml`, '',
   ].join('\n'))
-  console.log(`Generated ${pages.length} portfolio pages, sitemap.xml and robots.txt.`)
+  console.log(`Generated ${pages.length + 1} pages, sitemap.xml and robots.txt.`)
 } finally {
   await rm(compilerOutput, { recursive: true, force: true })
 }

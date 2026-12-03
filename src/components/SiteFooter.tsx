@@ -11,7 +11,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer navigation">
           <h2>Explore</h2>
-          <a href="/#shop">Shop accessories</a>
+          <a href="/shop/">Shop accessories</a>
           <a href="/services/">Workshop services</a>
           <a href="/enquire/">Request a quote</a>
         </nav>

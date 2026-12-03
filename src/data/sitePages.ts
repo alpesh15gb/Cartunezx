@@ -2,15 +2,21 @@ import { services, servicesMetadata, type Service } from './services'
 
 type PageMetadata = { path: string; title: string; description: string }
 
-export type SitePage = PageMetadata & (
+export type StudioPage = PageMetadata & (
   { kind: 'services' | 'visit' | 'enquire' } | { kind: 'service'; service: Service }
 )
+export type SitePage = StudioPage | (PageMetadata & { kind: 'shop' })
 
 export function servicePath(slug: string) {
   return `/services/${slug}/`
 }
 
 export const sitePages: SitePage[] = [
+  {
+    kind: 'shop', path: '/shop/',
+    title: 'Shop Car Accessories Online in India | Cartunez',
+    description: 'Shop car audio, lighting, interiors, dashcams and accessories from Cartunez. Browse by vehicle, compare INR prices and order online.',
+  },
   { kind: 'services', path: '/services/', title: servicesMetadata.title, description: servicesMetadata.description },
   ...services.map((service): SitePage => ({
     kind: 'service', path: servicePath(service.slug), title: service.title, description: service.description, service,

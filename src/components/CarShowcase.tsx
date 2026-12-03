@@ -110,7 +110,7 @@ function Showroom({ canRender }: { canRender: boolean }) {
   )
 }
 
-export function CarShowcase({ onShop }: { onShop: () => void }) {
+export function CarShowcase() {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [showroom, setShowroom] = useState<'closed' | 'model' | 'image'>('closed')
 
@@ -140,7 +140,7 @@ export function CarShowcase({ onShop }: { onShop: () => void }) {
           <h1 id="hero-title">Car accessories<br /><span>&amp;</span> customisation.</h1>
           <p>Shop audio, lighting and interiors for your car, or plan a custom installation with our workshop.</p>
           <div className="cover-actions">
-            <a className="button button-primary" href="#shop" onClick={onShop}>Shop accessories <ArrowRight size={17} aria-hidden="true" /></a>
+            <a className="button button-primary" href="/shop/">Shop accessories <ArrowRight size={17} aria-hidden="true" /></a>
             <a className="cover-services" href="/services/">Explore services <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
         </div>

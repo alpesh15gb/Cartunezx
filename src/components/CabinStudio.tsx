@@ -10,7 +10,7 @@ const finishes = [
   { label: 'Cocoa quilt', position: 100 },
 ]
 
-export function CabinStudio({ onShop }: { onShop: () => void }) {
+export function CabinStudio() {
   const [position, setPosition] = useState(50)
   const split = position > 0 && position < 100
   return (
@@ -19,7 +19,7 @@ export function CabinStudio({ onShop }: { onShop: () => void }) {
         <h2 id="cabin-title">Compare floor mat finishes</h2>
         <p>See how factory mats and cocoa diamond quilting look in the same cabin.</p>
         <div className="cabin-actions">
-          <button className="button button-primary" onClick={onShop}>Shop interior accessories <ArrowRight size={17} /></button>
+          <a className="button button-primary" href="/shop/?category=interior#products">Shop interior accessories <ArrowRight size={17} /></a>
           <a className="text-link" href="/enquire/?service=car-floor-mats">Ask about fitting <ArrowUpRight size={16} /></a>
         </div>
       </div>

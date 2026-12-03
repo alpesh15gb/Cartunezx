@@ -8,7 +8,8 @@ export function renderSitePages() {
     path: page.path,
     title: page.title,
     description: page.description,
-    markup: renderToString(<SitePageView page={page} />),
+    entry: page.kind === 'shop' ? 'src/App.tsx' : 'src/components/SitePages.tsx',
+    markup: renderToString(page.kind === 'shop' ? <App shopPage /> : <SitePageView page={page} />),
   }))
 }
 

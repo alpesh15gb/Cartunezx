@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { services, servicesMetadata, type Service } from '../data/services'
-import { servicePath, type SitePage } from '../data/sitePages'
+import { servicePath, type StudioPage } from '../data/sitePages'
 import { Header } from './Header'
 import { SiteFooter } from './SiteFooter'
 import { EnquiryPage, VisitPage } from './StudioPages'
@@ -80,7 +80,7 @@ function ServicePage({ service }: { service: Service }) {
   )
 }
 
-export function SitePageView({ page }: { page: SitePage }) {
+export function SitePageView({ page }: { page: StudioPage }) {
   return (
     <div className="app studio-layout">
       <a className="skip-link" href="#main">Skip to content</a>
