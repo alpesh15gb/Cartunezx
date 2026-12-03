@@ -1,87 +1,83 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CarFront,
-  Check,
-  ChevronDown,
-  CircleGauge,
-  Headphones,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-  Truck,
-  Wrench,
-} from 'lucide-react'
-import aeroImage from './assets/cartunez/aero.webp'
-import audioImage from './assets/cartunez/audio.webp'
-import closingImage from './assets/cartunez/closing.webp'
+import { ArrowRight, ArrowUpRight, CarFront, ChevronDown, LayoutGrid, Plus, Search, X } from 'lucide-react'
 import craftImage from './assets/cartunez/craft.webp'
-import interiorImage from './assets/cartunez/interior.webp'
-import performanceImage from './assets/cartunez/performance.webp'
-import profileImage from './assets/cartunez/profile.webp'
-import stitchImage from './assets/cartunez/stitch.webp'
-import utilityImage from './assets/cartunez/utility.webp'
 import { CabinStudio } from './components/CabinStudio'
 import { CarShowcase } from './components/CarShowcase'
 import { CartDrawer } from './components/CartDrawer'
 import { CheckoutModal } from './components/CheckoutModal'
 import { FitmentModal } from './components/FitmentModal'
 import { Header } from './components/Header'
-import { Logo } from './components/Logo'
+import { SiteFooter } from './components/SiteFooter'
 import { ProductCard } from './components/ProductCard'
 import { QuickView } from './components/QuickView'
 import { SearchModal } from './components/SearchModal'
-import { categories, categoryImages, formatPrice, products as fallbackProducts } from './data/products'
+import { categories, categoryImages, formatPrice, getCategoryName, products as fallbackProducts } from './data/products'
 import { services } from './data/services'
 import { servicePath } from './data/sitePages'
-import { studio } from './data/studio'
 import { useCart } from './hooks/useCart'
+import { budgets, defaultFilters, indexCatalog, readCatalogFilters, searchCatalog, writeCatalogFilters, type CatalogFilters } from './lib/catalogDiscovery'
 import { productMatchesVehicle, vehicleCatalog } from './lib/fitment'
 import { fetchMagentoCatalog } from './lib/magento'
 import type { Category, Product, SortOption, Vehicle } from './types'
 
-const defaultVehicle: Vehicle = { make: 'Hyundai', model: 'Creta', year: '2023' }
+import './storefront.css'
+import './discovery.css'
 
-const directions: { number: string; title: string; subtitle: string; image: string; category: Category }[] = [
-  { number: '01', title: 'Body & stance', subtitle: 'PRESENCE / PROPORTION / PERSONALITY', image: profileImage, category: 'styling' },
-  { number: '02', title: 'Cabin & comfort', subtitle: 'TEXTURE / COVERAGE / ATMOSPHERE', image: interiorImage, category: 'interior' },
-  { number: '03', title: 'Sound & technology', subtitle: 'NAVIGATION / CONNECTION / SOUND', image: audioImage, category: 'audio' },
-  { number: '04', title: 'Performance & utility', subtitle: 'LIGHTING / PURPOSE / EVERYDAY USE', image: utilityImage, category: 'accessories' },
-]
-
-function loadVehicle(): Vehicle {
+function loadVehicle(): Vehicle | null {
   try {
     const saved = JSON.parse(localStorage.getItem('cartunez_vehicle') || 'null') as Vehicle | null
     if (saved && vehicleCatalog[saved.make]?.includes(saved.model) && /^\d{4}$/.test(saved.year)) return saved
   } catch {
-    return defaultVehicle
+    return null
   }
-  return defaultVehicle
+  return null
 }
 
 export default function App() {
   const cart = useCart()
   const [catalog, setCatalog] = useState<Product[]>(fallbackProducts)
   const [catalogMode, setCatalogMode] = useState<'connecting' | 'live' | 'offline'>('connecting')
-  const [category, setCategory] = useState<Category | 'all'>('all')
-  const [sort, setSort] = useState<SortOption>('featured')
+  const [filters, setFilters] = useState(defaultFilters)
+  const [restored, setRestored] = useState(false)
   const [visibleCount, setVisibleCount] = useState(8)
   const [quickProduct, setQuickProduct] = useState<Product | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [fitmentOpen, setFitmentOpen] = useState(false)
-  const [fitmentOnly, setFitmentOnly] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
-  const [vehicle, setVehicle] = useState<Vehicle>(loadVehicle)
-  const [toast, setToast] = useState('')
+  const [savedVehicle, setVehicle] = useState<Vehicle | null>(null)
+  const { query, category, maxPrice, sort } = filters
+  const vehicle = filters.vehicle ?? savedVehicle
 
   useEffect(() => {
+    function restoreFilters() {
+      setFilters(readCatalogFilters(window.location.search))
+      setVisibleCount(8)
+    }
+    restoreFilters()
+    setRestored(true)
+    setVehicle(loadVehicle())
+    window.addEventListener('popstate', restoreFilters)
     const fragment = window.location.hash.slice(1)
-    if (fragment) document.getElementById(fragment)?.scrollIntoView({ behavior: 'instant' })
+    const target = fragment ? document.getElementById(fragment) : null
+    target?.scrollIntoView({ behavior: 'instant' })
+    if (fragment === 'shop') target?.focus({ preventScroll: true })
+    return () => window.removeEventListener('popstate', restoreFilters)
   }, [])
+
+  useEffect(() => {
+    if (!restored) return
+    const persist = () => {
+      const url = writeCatalogFilters(new URL(window.location.href), filters)
+      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
+    }
+    const timer = window.setTimeout(persist, 180)
+    window.addEventListener('pagehide', persist)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pagehide', persist)
+    }
+  }, [filters, restored])
 
   useEffect(() => {
     let active = true
@@ -101,66 +97,56 @@ export default function App() {
     return () => { active = false }
   }, [])
 
-  useEffect(() => {
-    if (!toast) return
-    const timeout = window.setTimeout(() => setToast(''), 3200)
-    return () => window.clearTimeout(timeout)
-  }, [toast])
-
+  const searchIndex = useMemo(() => indexCatalog(catalog), [catalog])
+  const searchResults = useMemo(() => searchCatalog(searchIndex, query), [searchIndex, query])
   const filteredProducts = useMemo(() => {
-    const sorted = catalog.filter((product) =>
+    const sorted = searchResults.filter((product) =>
       (category === 'all' || product.category === category) &&
-      (!fitmentOnly || productMatchesVehicle(product, vehicle)),
+      (maxPrice === null || product.price <= maxPrice) &&
+      (!filters.vehicle || productMatchesVehicle(product, filters.vehicle)),
     )
     if (sort === 'price-low') sorted.sort((a, b) => a.price - b.price)
     if (sort === 'price-high') sorted.sort((a, b) => b.price - a.price)
     return sorted
-  }, [catalog, category, fitmentOnly, sort, vehicle])
+  }, [searchResults, category, maxPrice, sort, filters.vehicle])
 
   const visibleProducts = filteredProducts.slice(0, visibleCount)
-  const departmentCounts = useMemo(() => {
-    const counts = new Map<Category, number>()
-    for (const product of catalog) {
-      counts.set(product.category, (counts.get(product.category) ?? 0) + 1)
-    }
-    return counts
-  }, [catalog])
-  const possibleMatches = useMemo(() => catalog.filter((product) => productMatchesVehicle(product, vehicle)).length, [catalog, vehicle])
 
-  function scrollTo(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  function updateFilters(changes: Partial<CatalogFilters>) {
+    setFilters((current) => ({ ...current, ...changes }))
+    setVisibleCount(8)
   }
 
-  function selectCategory(next: Category | 'all', matchesOnly = false) {
-    setCategory(next)
-    setFitmentOnly(matchesOnly)
-    setVisibleCount(8)
-    window.setTimeout(() => scrollTo('shop'), 20)
+  function scrollToShop() {
+    const shop = document.getElementById('shop')
+    shop?.focus({ preventScroll: true })
+    shop?.scrollIntoView({ block: 'start' })
+  }
+
+  function selectCategory(next: Category | 'all') {
+    updateFilters({ category: next })
+    scrollToShop()
   }
 
   function addToCart(product: Product, options: { finish?: string; size?: string; quantity?: number; price?: number } = {}) {
     cart.addItem(product, options)
-    setToast(`${product.name} added to your cart`)
     setCartOpen(true)
   }
 
-  function viewVehicleMatches(next: Vehicle) {
+  function viewVehicleMatches(next: Vehicle, showMatches: boolean) {
     setVehicle(next)
     try {
       localStorage.setItem('cartunez_vehicle', JSON.stringify(next))
     } catch {
       // The selection still works for this session when storage is unavailable.
     }
-    setToast(`Vehicle set to ${next.year} ${next.make} ${next.model}`)
     setFitmentOpen(false)
-    selectCategory('all', true)
+    updateFilters({ vehicle: showMatches ? next : null })
+    scrollToShop()
   }
 
   function resetFilters() {
-    setCategory('all')
-    setFitmentOnly(false)
-    setSort('featured')
-    setVisibleCount(8)
+    updateFilters({ ...defaultFilters, sort })
   }
 
   function openCheckout() {
@@ -174,157 +160,121 @@ export default function App() {
     selectCategory('all')
   }
 
-  function openAccount() {
-    window.open('https://shop.cartunez.in/customer/account/', '_blank', 'noopener,noreferrer')
-  }
+  const activeFilters: { label: string; remove: Partial<CatalogFilters> }[] = []
+  if (query.trim()) activeFilters.push({ label: `“${query.trim()}”`, remove: { query: '' } })
+  if (category !== 'all') activeFilters.push({ label: getCategoryName(category), remove: { category: 'all' } })
+  if (maxPrice !== null) activeFilters.push({ label: `Up to ${formatPrice(maxPrice)}`, remove: { maxPrice: null } })
+  if (filters.vehicle) activeFilters.push({ label: `Listings for ${filters.vehicle.make} ${filters.vehicle.model}`, remove: { vehicle: null } })
 
   return (
     <div className="app" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header
-        departmentCounts={departmentCounts}
-        itemCount={cart.itemCount}
-        activeCategory={category}
-        onCategory={selectCategory}
-        onCart={() => setCartOpen(true)}
-        onSearch={() => setSearchOpen(true)}
-        onFitment={() => setFitmentOpen(true)}
-        onAccount={openAccount}
-        onNavigate={scrollTo}
-      />
+      <Header onSearch={() => setSearchOpen(true)} onCart={() => setCartOpen(true)} />
 
       <main id="main">
-        <CarShowcase productCount={catalog.length} catalogLive={catalogMode === 'live'} onShop={() => selectCategory('all')} onExperience={() => scrollTo('craft')} />
+        <CarShowcase onShop={() => selectCategory('all')} />
 
-        <section className="garage-wrap page-width" aria-label="Vehicle selector">
-          <div className="garage-bar">
-            <div className="garage-icon"><CarFront size={27} strokeWidth={1.6} /></div>
-            <div className="garage-copy"><span>YOUR VEHICLE</span><strong>Shopping for your {vehicle.year} {vehicle.make} {vehicle.model}</strong></div>
-            <div className="garage-message"><Check size={15} /> {possibleMatches ? `${possibleMatches} possible catalogue ${possibleMatches === 1 ? 'match' : 'matches'}` : 'Ask our team for a tailored recommendation'}</div>
-            <button className="garage-change" onClick={() => setFitmentOpen(true)}>Change vehicle <ChevronDown size={16} /></button>
+        <section className="store-catalog" id="shop" tabIndex={-1} aria-labelledby="shop-title">
+          <noscript>
+            <style>{'.store-catalog > .section-shell, .cover-showroom-button {display:none}'}</style>
+            <div className="page-width"><h2>Shop accessories</h2><p>Open our online store to browse products and check out.</p><a className="button button-primary" href="https://shop.cartunez.in/">Open the Cartunez shop</a></div>
+          </noscript>
+          <div className="section-shell">
+            <div className="catalog-heading">
+              <h2 id="shop-title">Shop accessories</h2>
+              <form className="catalog-search" role="search" aria-label="Accessory catalogue" onSubmit={(event) => event.preventDefault()}>
+                <Search size={19} aria-hidden="true" />
+                <input type="search" value={query} aria-label="Search the catalogue" placeholder="Product, vehicle or part number" onChange={(event) => updateFilters({ query: event.target.value })} />
+              </form>
+              <button className="vehicle-picker" onClick={() => setFitmentOpen(true)}>
+                <CarFront size={19} />
+                {vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Choose your vehicle'}
+                <ChevronDown size={15} />
+              </button>
+            </div>
+            <div className="catalog-departments" id="categories" role="group" aria-label="Filter by category">
+              <button className="department-choice" aria-pressed={category === 'all'} onClick={() => updateFilters({ category: 'all' })}>
+                <span className="department-art all-departments"><LayoutGrid size={24} strokeWidth={1.5} /></span>
+                <span>All products</span>
+              </button>
+              {categories.map((item) => (
+                <button className="department-choice" key={item.id} aria-pressed={category === item.id} onClick={() => updateFilters({ category: item.id })}>
+                  <span className="department-art"><img src={categoryImages[item.id]} alt="" loading="lazy" /></span>
+                  <span>{item.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="catalog-controls">
+              <div className="catalog-results">
+                <span role="status">{catalogMode === 'connecting' ? 'Updating catalogue…' : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'product' : 'products'}`}</span>
+              </div>
+              <div className="catalog-selects">
+                <label className="catalog-sort"><span>Budget</span>
+                  <select aria-label="Maximum price" value={maxPrice ?? ''} onChange={(event) => updateFilters({ maxPrice: Number(event.target.value) || null })}>
+                    <option value="">Any price</option>
+                    {budgets.map((price) => <option key={price} value={price}>Up to {formatPrice(price)}</option>)}
+                  </select>
+                </label>
+                <label className="catalog-sort"><span>Sort</span>
+                  <select aria-label="Sort by" value={sort} onChange={(event) => updateFilters({ sort: event.target.value as SortOption })}>
+                    <option value="featured">{query.trim() ? 'Relevance' : 'Featured'}</option>
+                    <option value="price-low">Lowest price</option>
+                    <option value="price-high">Highest price</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            {activeFilters.length > 0 && <div className="catalog-active-filters" role="group" aria-label="Active filters">
+              {activeFilters.map(({ label, remove }) => (
+                <button key={Object.keys(remove)[0]} className="filter-remove" aria-label={`Remove filter ${label}`} onClick={() => updateFilters(remove)}>
+                  <span>{label}</span> <X size={14} aria-hidden="true" />
+                </button>
+              ))}
+              {activeFilters.length > 1 && <button className="catalog-clear" onClick={resetFilters}>Clear all</button>}
+            </div>}
+            {catalogMode === 'offline' && <p className="catalog-notice" role="status">Showing a saved selection. Prices and availability are checked at checkout.</p>}
+            {visibleProducts.length ? (
+              <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickProduct} onAdd={addToCart} />)}</div>
+            ) : catalogMode !== 'connecting' && (
+              <div className="catalog-empty">
+                <h3>No products match this selection</h3>
+                <p>{query.trim() ? 'Try a shorter product name or part number.' : 'Remove a filter to see more of the catalogue.'}</p>
+                <button onClick={resetFilters}>View all products <ArrowRight size={16} /></button>
+              </div>
+            )}
+            {visibleCount < filteredProducts.length && <div className="catalog-more"><span>Showing {visibleProducts.length} of {filteredProducts.length}</span><button onClick={() => setVisibleCount((count) => count + 8)}>Show more products <Plus size={16} /></button></div>}
           </div>
         </section>
 
-        <section className="craft-section section-shell" id="craft" aria-labelledby="craft-title">
-          <div className="section-heading craft-heading">
-            <div><span className="eyebrow">PERSONAL BY DESIGN / 01</span><h2 id="craft-title">Your car.<br /><span>Your signature.</span></h2></div>
-            <p>Some cars get you there. Yours should make you feel something. From the first impression to the smallest detail, shape a car that feels unmistakably like you.</p>
-          </div>
-          <div className="direction-grid" id="builds">
-            {directions.map((direction) => (
-              <button className="direction-card" key={direction.number} onClick={() => selectCategory(direction.category)}>
-                <img src={direction.image} alt={direction.title} loading="lazy" />
-                <span className="direction-shade" />
-                <span className="direction-number">{direction.number} / {direction.subtitle}</span>
-                <span className="direction-content"><strong>{direction.title}</strong><i><ArrowUpRight size={19} /></i></span>
-              </button>
-            ))}
-          </div>
-          <div className="craft-detail-grid" id="bodykits">
-            <div className="craft-detail-image"><img src={aeroImage} alt="Generated carbon front lip and bodywork design study" loading="lazy" /><span>CARTUNEZ DESIGN STUDY / GENERATED CAMPAIGN IMAGE</span></div>
-            <div className="craft-detail-copy"><span className="eyebrow">SMALL DETAILS. BIG DIFFERENCE.</span><h3>A considered edge.<br />A material that catches the light.</h3><p>Explore body styling, wheel finishes and the details that bring the whole build together. The studio confirms the products and dimensions that belong on your vehicle.</p><button className="text-link" onClick={() => selectCategory('styling')}>Explore styling <ArrowRight size={16} /></button></div>
-            <div className="craft-detail-image craft-detail-image-small"><img src={stitchImage} alt="Generated espresso leather and champagne stitching material study" loading="lazy" /><span>MATERIAL STUDY / ACTUAL FINISH CONFIRMED FOR YOUR VEHICLE</span></div>
+        <section className="workshop-overview section-shell" id="services" aria-labelledby="services-title">
+          <div className="workshop-photo" id="builds"><img src={craftImage} alt="Design study of leather trim being fitted by hand" loading="lazy" /></div>
+          <div className="workshop-directory" id="craft">
+            <h2 id="services-title"><a href="/services/">Workshop services</a></h2>
+            <p>Plan your installation with our team on S.P. Road, Secunderabad.</p>
+            <ul>{services.map((service) => (
+              <li key={service.slug} id={['#bodykits', '#audio', '#performance'].includes(service.homeAnchor) ? service.homeAnchor.slice(1) : undefined}>
+                <a href={servicePath(service.slug)}>{service.name}<ArrowUpRight size={17} /></a>
+              </li>
+            ))}</ul>
+            <a className="button button-primary" id="standard" href="/enquire/">Request a quote <ArrowRight size={16} /></a>
           </div>
         </section>
 
         <CabinStudio onShop={() => selectCategory('interior')} />
-
-        <section className="audio-story section-shell" id="audio" aria-labelledby="audio-title">
-          <div className="audio-story-copy"><span className="eyebrow">SOUND & TECHNOLOGY / 03</span><h2 id="audio-title">Your world.<br /><span>Turned up.</span></h2><p>A favourite track. A familiar voice. A better way to connect with every drive. Explore receivers, speakers, amplifiers and integration with the Cartunez audio team.</p><div className="audio-tags"><span>PIONEER</span><span>JBL</span><span>NAKAMICHI</span><span>ONKYO</span></div><button className="button button-primary" onClick={() => selectCategory('audio')}>Shop audio <ArrowRight size={17} /></button></div>
-          <div className="audio-story-image"><img src={audioImage} alt="Generated precision speaker cone and stitched door trim concept" loading="lazy" /><span>PRECISION YOU CAN FEEL / DESIGN CONCEPT</span></div>
-        </section>
-
-        <section className="utility-story section-shell" id="performance" aria-labelledby="utility-title">
-          <div className="utility-images"><div><img src={utilityImage} alt="Generated SUV with roof basket and driving lights" loading="lazy" /><span>UTILITY / LIGHTING</span></div><div><img src={performanceImage} alt="Generated stainless exhaust and intake components" loading="lazy" /><span>PERFORMANCE / SUITABILITY</span></div></div>
-          <div className="utility-copy"><span className="eyebrow">PERFORMANCE & UTILITY / 04</span><h2 id="utility-title">For your kind<br /><span>of drive.</span></h2><p>A little more purpose. A reason to take the long way home. Plan lighting, practical accessories and performance around how you actually use your car.</p><div className="utility-actions"><button className="text-link" onClick={() => selectCategory('lighting')}>Explore lighting <ArrowRight size={16} /></button><button className="text-link" onClick={() => selectCategory('accessories')}>Explore accessories <ArrowRight size={16} /></button></div></div>
-        </section>
-
-        <section className="standard-section section-shell" id="standard" aria-labelledby="standard-title">
-          <div className="standard-image"><img src={craftImage} alt="Generated hands aligning leather trim at a workbench" loading="lazy" /><span>GENERATED EDITORIAL / NOT A WORKSHOP PHOTOGRAPH</span></div>
-          <div className="standard-copy"><span className="eyebrow">THE CARTUNEZ WAY</span><h2 id="standard-title">The details<br /><span>are the difference.</span></h2><div className="standard-points"><div><b>01</b><span><strong>Fit comes first.</strong><small>Your make, model and year set the direction. Compatibility is confirmed before choosing the part.</small></span></div><div><b>02</b><span><strong>The finish matters.</strong><small>Discuss materials, installation and the details you will live with every day.</small></span></div><div><b>03</b><span><strong>Know your options.</strong><small>Understand scope, pricing and applicable warranty terms before your build begins.</small></span></div></div></div>
-        </section>
-
-        <section className="category-section section-shell" id="categories" aria-labelledby="categories-title">
-          <div className="section-heading"><div><span className="eyebrow">SHOP THE DEPARTMENTS</span><h2 id="categories-title">Find your next upgrade.</h2></div><button className="text-link" onClick={() => selectCategory('all')}>Explore all products <ArrowRight size={16} /></button></div>
-          <div className="category-grid">
-            {categories.map((item) => (
-              <button className="category-card" key={item.id} onClick={() => selectCategory(item.id)}>
-                <img src={categoryImages[item.id]} alt="" loading="lazy" />
-                <span className="category-shade" />
-                <span className="category-number">{item.number} / {departmentCounts.get(item.id) ?? 0} PRODUCTS</span>
-                <span className="category-content"><span><strong>{item.name}</strong><small>{item.label}</small></span><i><ArrowUpRight size={19} /></i></span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="products-section section-shell" id="shop" aria-labelledby="shop-title">
-          <div className="section-heading product-section-heading">
-            <div><span className="eyebrow">THE CARTUNEZ CATALOGUE</span><h2 id="shop-title">{category === 'all' ? 'Parts for your next chapter.' : categories.find((item) => item.id === category)?.name}</h2><p>Live Magento pricing in INR. Product photography is added when available; category visuals are labelled.</p></div>
-            <div className={`catalog-status ${catalogMode}`}><span />{catalogMode === 'live' ? `Live Magento catalogue · ${catalog.length} products` : catalogMode === 'connecting' ? 'Connecting to Magento…' : `Saved catalogue · ${catalog.length} products`}</div>
-          </div>
-          <div className="shop-fitment-banner"><Wrench size={18} /><span><small>YOUR VEHICLE</small><strong>{vehicle.year} {vehicle.make} {vehicle.model}</strong></span><p>{fitmentOnly ? 'Showing listings that mention your vehicle. The studio confirms exact fitment.' : possibleMatches ? `${possibleMatches} listings mention your vehicle. Exact fitment is confirmed by the studio.` : 'No direct listing match yet. Our team can recommend the right direction.'}</p><button onClick={() => setFitmentOpen(true)}>Check fitment <ArrowUpRight size={15} /></button></div>
-          <div className="product-toolbar">
-            <div className="filter-tabs" role="tablist" aria-label="Product categories">
-              <button role="tab" aria-selected={category === 'all'} className={category === 'all' ? 'active' : ''} onClick={() => { setCategory('all'); setVisibleCount(8) }}>{fitmentOnly ? 'All matches' : 'All parts'} <small>{fitmentOnly ? possibleMatches : catalog.length}</small></button>
-              {categories.map((item) => <button role="tab" aria-selected={category === item.id} className={category === item.id ? 'active' : ''} key={item.id} onClick={() => { setCategory(item.id); setVisibleCount(8) }}>{item.name}</button>)}
-            </div>
-            <label className="sort-select"><span>Sort by</span><select value={sort} onChange={(event) => { setSort(event.target.value as SortOption); setVisibleCount(8) }}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select><ChevronDown size={14} /></label>
-          </div>
-          {visibleProducts.length ? (
-            <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickProduct} onAdd={addToCart} />)}</div>
-          ) : (
-            <div className="empty-results"><CircleGauge size={32} /><h3>{fitmentOnly ? 'No listings in this view mention your vehicle.' : 'No products in this department yet.'}</h3><button className="button button-outline" onClick={resetFilters}>View all products</button></div>
-          )}
-          <div className="lineup-footer"><span>Showing {visibleProducts.length} of {filteredProducts.length} products</span><div>{visibleCount < filteredProducts.length && <button className="button button-outline" onClick={() => setVisibleCount((count) => count + 8)}>Load more <ArrowRight size={15} /></button>}<button className="text-link" onClick={resetFilters}>Reset filters</button></div></div>
-        </section>
-
-        <section className="services-section section-shell" id="services" aria-labelledby="services-title">
-          <div className="section-heading"><div><span className="eyebrow">CARTUNEZ / HYDERABAD & SECUNDERABAD</span><h2 id="services-title">Your upgrade.<br /><span>The details.</span></h2></div><p>Car accessories and customisation, from the seat you settle into to the sound you take the long way home for. Explore the studio services behind every build.</p></div>
-          <div className="service-grid">{services.map((service, index) => <a className="service-card" key={service.slug} href={servicePath(service.slug)}><span>{String(index + 1).padStart(2, '0')} / EXPLORE</span><h3>{service.name}</h3><ArrowUpRight size={20} /></a>)}</div>
-        </section>
-
-        <section className="visit-section" id="visit" aria-labelledby="visit-title">
-          <img className="visit-background" src={closingImage} alt="Generated silver coupe at the threshold of a midnight atelier" loading="lazy" />
-          <div className="visit-shade" />
-          <div className="visit-content page-width">
-            <div className="visit-heading">
-              <span className="eyebrow">YOUR CAR / THE NEXT CHAPTER</span><h2 id="visit-title">Ready to<br /><span>make it yours?</span></h2>
-              <p>Bring the car. Bring the idea. Let’s shape what comes next.</p>
-              <div className="visit-actions"><a className="button button-primary" href="/enquire/">Request a quote <ArrowRight size={17} /></a><a className="button button-ghost" href={`tel:${studio.phone}`}><Phone size={17} /> {studio.phoneDisplay}</a></div>
-            </div>
-            <div className="visit-card">
-              <span className="eyebrow">FIND YOUR WAY</span><h3>The S.P. Road workshop.</h3>
-              <div><MapPin size={19} /><p>{studio.address.join('\n')}</p></div>
-              <div><Headphones size={19} /><p>{studio.hours.join('\n')}</p></div>
-              <div><Mail size={19} /><a href={`mailto:${studio.email}`}>{studio.email}</a></div>
-              <a className="text-link" href="/visit/">Plan your visit <ArrowUpRight size={16} /></a>
-              <small>Call or message before travelling to confirm timing and availability.</small>
-            </div>
-          </div>
-        </section>
-
-        <section className="commerce-benefits section-shell" aria-label="Shopping benefits"><div><Truck size={24} /><span><strong>Delivery across India</strong><small>Free on orders over ₹1,999</small></span></div><div><Wrench size={24} /><span><strong>Studio fitting</strong><small>S.P. Road, Secunderabad</small></span></div><div><ShieldCheck size={24} /><span><strong>Fitment first</strong><small>Confirmed by real specialists</small></span></div><div><MessageCircle size={24} /><span><strong>Talk to Cartunez</strong><small>{studio.phoneDisplay}</small></span></div></section>
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-main section-shell">
-          <div className="footer-brand"><Logo /><p>Good cars deserve a personal touch.<br />Customisation and accessories for Hyderabad & Secunderabad.</p><a className="footer-magento" href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Open the Magento store <ArrowUpRight size={14} /></a></div>
-          <div className="footer-links">
-            <div><h3>Shop</h3>{categories.map((item) => <button key={item.id} onClick={() => selectCategory(item.id)}>{item.name}</button>)}</div>
-            <div><h3>Explore</h3><button onClick={() => scrollTo('craft')}>Customisation</button><button onClick={() => scrollTo('cabin-studio')}>Cabin studio</button><a href="/services/">Studio services</a><a href="/visit/">Visit the workshop</a><a href="/enquire/">Request a quote</a></div>
-            <div><h3>Support</h3><button onClick={() => setFitmentOpen(true)}>Find my fit</button><a href={`tel:${studio.phone}`}>{studio.phoneDisplay}</a><a href={`mailto:${studio.email}`}>{studio.email}</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Store policies <ArrowUpRight size={12} /></a></div>
-          </div>
-        </div>
-        <div className="footer-bottom section-shell"><span>© 2026 CARTUNEZ. MAKE IT YOURS.</span><div><a href="/services/">Portfolio</a><a href="https://shop.cartunez.in" target="_blank" rel="noreferrer">Magento shop</a><span>INR / INDIA</span></div><span>CAR CUSTOMISATION · HYDERABAD & SECUNDERABAD</span></div>
-      </footer>
+      <SiteFooter />
 
       <CartDrawer open={cartOpen} items={cart.items} subtotal={cart.subtotal} onClose={() => setCartOpen(false)} onQuantity={cart.updateQuantity} onRemove={cart.removeItem} onCheckout={openCheckout} onShop={shopFromEmpty} />
       <QuickView key={quickProduct?.id || 'quick-view'} product={quickProduct} onClose={() => setQuickProduct(null)} onAdd={addToCart} />
-      {searchOpen && <SearchModal products={catalog} onClose={() => setSearchOpen(false)} onProduct={setQuickProduct} onCategory={selectCategory} />}
+      {searchOpen && <SearchModal index={searchIndex} catalogMode={catalogMode} initialQuery={query} onClose={() => setSearchOpen(false)} onSearch={(nextQuery, product) => {
+        updateFilters({ ...defaultFilters, query: nextQuery.trim() })
+        setSearchOpen(false)
+        scrollToShop()
+        if (product) setQuickProduct(product)
+      }} />}
       {fitmentOpen && <FitmentModal vehicle={vehicle} products={catalog} onClose={() => setFitmentOpen(false)} onApply={viewVehicleMatches} />}
       {checkoutOpen && <CheckoutModal items={cart.items} subtotal={cart.subtotal} onClose={() => setCheckoutOpen(false)} onComplete={(items) => { cart.removeOrderedItems(items); setCheckoutOpen(false) }} />}
-      {toast && <div className="toast" role="status"><span><Check size={15} /></span>{toast}</div>}
     </div>
   )
 }

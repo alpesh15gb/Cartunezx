@@ -22,7 +22,10 @@ function escapeHtml(value) {
 }
 
 try {
-  await build({ base, build: { outDir: output, emptyOutDir } })
+  await build({ base, build: { outDir: output, emptyOutDir, manifest: 'render-manifest.json' } })
+  const manifestPath = resolve(output, 'render-manifest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  await rm(manifestPath)
   await build({
     base,
     build: {
@@ -32,16 +35,34 @@ try {
     },
   })
 
-  const { renderSitePages } = await import(pathToFileURL(resolve(compilerOutput, 'prerender.js')).href)
+  const { renderHome, renderSitePages } = await import(pathToFileURL(resolve(compilerOutput, 'prerender.js')).href)
   const pages = renderSitePages()
   const template = await readFile(resolve(output, 'index.html'), 'utf8')
+
+  // Include each route's extracted CSS in its HTML before the lazy client module loads.
+  function pageTemplate(entry, markup) {
+    const styles = new Set()
+    const seen = new Set()
+    function visit(key) {
+      if (seen.has(key)) return
+      seen.add(key)
+      const chunk = manifest[key]
+      for (const dependency of chunk.imports ?? []) visit(dependency)
+      for (const css of chunk.css ?? []) styles.add(base.replace(/\/?$/, '/') + css)
+    }
+    visit(entry)
+    const links = [...styles].filter(href => !template.includes(`href="${href}"`))
+      .map(href => `    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join('\n')
+    return template.replace('</head>', () => `${links}\n  </head>`)
+      .replace('<div id="root"></div>', () => `<div id="root">${markup}</div>`)
+  }
+  await writeFile(resolve(output, 'index.html'), pageTemplate('src/App.tsx', renderHome()), 'utf8')
   for (const page of pages) {
     const folder = resolve(output, '.' + page.path)
-    const html = template
+    const html = pageTemplate('src/components/SitePages.tsx', page.markup)
       .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(page.title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, () => `<meta name="description" content="${escapeHtml(page.description)}" />`)
       .replace('href="https://cartunez.in/"', () => `href="${new URL(page.path, publicOrigin)}"`)
-      .replace('<div id="root"></div>', () => `<div id="root">${page.markup}</div>`)
     await mkdir(folder, { recursive: true })
     await writeFile(resolve(folder, 'index.html'), html)
   }

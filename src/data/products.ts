@@ -1,22 +1,22 @@
 import snapshotCatalog from './catalog-snapshot.json'
-import audioImage from '../assets/cartunez/audio.webp'
-import interiorImage from '../assets/cartunez/interior.webp'
-import aeroImage from '../assets/cartunez/aero.webp'
-import utilityImage from '../assets/cartunez/utility.webp'
-import profileImage from '../assets/cartunez/profile.webp'
-import closingImage from '../assets/cartunez/closing.webp'
-import stitchImage from '../assets/cartunez/stitch.webp'
+import audioImage from '../assets/cartunez/departments/audio.webp'
+import lightingImage from '../assets/cartunez/departments/lighting.webp'
+import interiorImage from '../assets/cartunez/departments/interior.webp'
+import stylingImage from '../assets/cartunez/departments/styling.webp'
+import dashcamsImage from '../assets/cartunez/departments/dashcams.webp'
+import carCareImage from '../assets/cartunez/departments/car-care.webp'
+import accessoriesImage from '../assets/cartunez/departments/accessories.webp'
 import { detectFitment } from '../lib/fitment'
 import type { Category, Product, ProductVisual } from '../types'
 
 export const categoryImages: Record<Category, string> = {
   audio: audioImage,
-  lighting: utilityImage,
+  lighting: lightingImage,
   interior: interiorImage,
-  styling: aeroImage,
-  dashcams: profileImage,
-  'car-care': closingImage,
-  accessories: stitchImage,
+  styling: stylingImage,
+  dashcams: dashcamsImage,
+  'car-care': carCareImage,
+  accessories: accessoriesImage,
 }
 
 export const categories: { id: Category; name: string; label: string; number: string }[] = [
@@ -48,8 +48,6 @@ const categoryVisuals: Record<Category, ProductVisual> = {
   'car-care': 'wing',
   accessories: 'steering',
 }
-
-export const getProductImage = (product: Product) => product.image || categoryImages[product.category]
 
 export const getCategoryName = (category: Category) => categories.find((item) => item.id === category)?.name || category
 

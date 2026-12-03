@@ -18,7 +18,9 @@ async function mount() {
   }
 
   const { default: App } = await import('./App')
-  ReactDOM.createRoot(root).render(<React.StrictMode><App /></React.StrictMode>)
+  const content = <React.StrictMode><App /></React.StrictMode>
+  if (root.hasChildNodes()) ReactDOM.hydrateRoot(root, content)
+  else ReactDOM.createRoot(root).render(content)
 }
 
 void mount()

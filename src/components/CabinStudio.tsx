@@ -1,39 +1,43 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronsLeftRight } from 'lucide-react'
 import cabinFactory from '../assets/cartunez/cabin-factory.webp'
 import cabinCocoa from '../assets/cartunez/cabin-cocoa.webp'
-import { whatsappHref } from '../data/studio'
 
-interface CabinStudioProps {
-  onShop: () => void
-}
+const finishes = [
+  { label: 'Factory mats', position: 0 },
+  { label: 'Compare', position: 50 },
+  { label: 'Cocoa quilt', position: 100 },
+]
 
-export function CabinStudio({ onShop }: CabinStudioProps) {
-  const [position, setPosition] = useState(52)
-
+export function CabinStudio({ onShop }: { onShop: () => void }) {
+  const [position, setPosition] = useState(50)
+  const split = position > 0 && position < 100
   return (
     <section className="cabin-section section-shell" id="cabin-studio" aria-labelledby="cabin-title">
       <div className="cabin-copy" id="interiors">
-        <span className="eyebrow">THE CABIN STUDIO / 02</span>
-        <h2 id="cabin-title">See the difference.<br /><span>Feel the possibility.</span></h2>
-        <p>From the floor beneath your feet to the light around you. Compare a familiar cabin with a cocoa diamond-quilt direction, then discuss the fit and finish for your vehicle.</p>
-        <div className="cabin-points"><span>01 / Custom matting</span><span>02 / Ambient lighting</span></div>
+        <h2 id="cabin-title">Compare floor mat finishes</h2>
+        <p>See how factory mats and cocoa diamond quilting look in the same cabin.</p>
         <div className="cabin-actions">
-          <button className="button button-primary" onClick={onShop}>Shop interior <ArrowRight size={17} /></button>
-          <a className="text-link" href={whatsappHref('Hi CARTUNEZ!\nI’d like to discuss custom matting and ambient lighting for my car.')} target="_blank" rel="noreferrer">Discuss this direction <ArrowUpRight size={16} /></a>
+          <button className="button button-primary" onClick={onShop}>Shop interior accessories <ArrowRight size={17} /></button>
+          <a className="text-link" href="/enquire/?service=car-floor-mats">Ask about fitting <ArrowUpRight size={16} /></a>
         </div>
       </div>
-      <div className="cabin-compare" style={{ '--split': `${position}%` } as CSSProperties}>
-        <img className="cabin-image cabin-base" src={cabinFactory} alt="Factory floor mats in a generated cabin concept" loading="lazy" />
-        <div className="cabin-overlay"><img className="cabin-image" src={cabinCocoa} alt="Cocoa diamond-quilt floor mats in the same generated cabin concept" loading="lazy" /></div>
-        <span className="cabin-label cabin-label-after">COCOA QUILT</span>
-        <span className="cabin-label cabin-label-before">FACTORY MATS</span>
-        <div className="cabin-divider" aria-hidden="true"><span>‹ ›</span></div>
-        <input type="range" min="5" max="95" value={position} onChange={(event) => setPosition(Number(event.target.value))} aria-label="Compare factory mats with cocoa quilt matting" />
-        <div className="cabin-caption"><span>DRAG TO COMPARE</span><span>GENERATED DESIGN CONCEPT</span></div>
-      </div>
-      <p className="cabin-disclaimer">Concept visualisation, not an installation photograph. Material finish, lighting and fit depend on your vehicle and selected products.</p>
+      <figure className="cabin-study">
+        <div className="cabin-compare" style={{ '--split': `${position}%` } as CSSProperties}>
+          <img className="cabin-image cabin-base" src={cabinFactory} alt="Factory floor mats in the cabin design study" loading="lazy" />
+          <div className="cabin-overlay"><img className="cabin-image" src={cabinCocoa} alt="Cocoa diamond-quilt floor mats in the same cabin" loading="lazy" /></div>
+          {position >= 25 && <span className="cabin-label cabin-label-after">Cocoa quilt</span>}
+          {position <= 75 && <span className="cabin-label cabin-label-before">Factory mats</span>}
+          {split && <div className="cabin-divider" aria-hidden="true"><span><ChevronsLeftRight size={20} /></span></div>}
+          <input type="range" min="0" max="100" value={position} onChange={(event) => setPosition(Number(event.target.value))}
+            aria-label="Compare factory mats with cocoa quilt matting" aria-valuetext={`${position}% cocoa quilt`} />
+        </div>
+        <div className="cabin-options" role="group" aria-label="Choose a floor mat view">
+          {finishes.map(finish => <button key={finish.label} type="button" aria-pressed={finish.position === 50 ? split : position === finish.position} onClick={() => setPosition(finish.position)}>{finish.label}</button>)}
+        </div>
+        <figcaption>Design concept. Materials and fit vary by vehicle.</figcaption>
+      </figure>
     </section>
   )
 }

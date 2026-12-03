@@ -1,31 +1,61 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import type { CartItem, Product } from '../types'
 
 const storageKey = 'cartunez_cart_v2'
 
-function readCart(): CartItem[] {
+const emptyCart: CartItem[] = []
+let cachedItems = emptyCart
+let cachedValue: string | null = null
+const listeners = new Set<() => void>()
+
+function readCart() {
   try {
-    const stored = localStorage.getItem(storageKey)
-    const items = stored ? JSON.parse(stored) : []
-    return Array.isArray(items) ? items : []
+    const value = localStorage.getItem(storageKey)
+    if (value !== cachedValue) {
+      cachedValue = value
+      const items = value ? JSON.parse(value) : []
+      cachedItems = Array.isArray(items) ? items : emptyCart
+    }
   } catch {
-    return []
+    // Keep the in-memory cart available when browser storage is unavailable.
+  }
+  return cachedItems
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  const sync = (event: StorageEvent) => {
+    if (!event.key || event.key === storageKey) listener()
+  }
+  window.addEventListener('storage', sync)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', sync)
   }
 }
 
-export function useCart() {
-  const [items, setItems] = useState<CartItem[]>(readCart)
+function setItems(update: (current: CartItem[]) => CartItem[]) {
+  cachedItems = update(readCart())
+  try {
+    const value = JSON.stringify(cachedItems)
+    localStorage.setItem(storageKey, value)
+    cachedValue = value
+  } catch {
+    // The current tab can still shop without persisting the change.
+  }
+  for (const listener of listeners) listener()
+}
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(items))
-    } catch {
-      // Keep the selection usable for this session.
-    }
-  }, [items])
+const serverCart = () => emptyCart
+
+export function useCartItemCount() {
+  return useSyncExternalStore(subscribe, () => readCart().reduce((sum, item) => sum + item.quantity, 0), () => 0)
+}
+
+export function useCart() {
+  const items = useSyncExternalStore(subscribe, readCart, serverCart)
 
   const subtotal = useMemo(() => items.reduce((total, item) => total + item.product.price * item.quantity, 0), [items])
-  const itemCount = useMemo(() => items.reduce((total, item) => total + item.quantity, 0), [items])
 
   function addItem(product: Product, options: { finish?: string; size?: string; quantity?: number; price?: number } = {}) {
     const finish = options.finish || product.finishes[0]
@@ -63,5 +93,5 @@ export function useCart() {
     )
   }
 
-  return { items, subtotal, itemCount, addItem, updateQuantity, removeItem, removeOrderedItems }
+  return { items, subtotal, addItem, updateQuantity, removeItem, removeOrderedItems }
 }

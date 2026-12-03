@@ -1,40 +1,49 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, Search } from 'lucide-react'
-import { categories, formatPrice, getProductImage } from '../data/products'
-import type { Category, Product } from '../types'
+import { ArrowRight, ArrowUpRight, Search } from 'lucide-react'
+import { formatPrice } from '../data/products'
+import { indexCatalog, searchCatalog } from '../lib/catalogDiscovery'
+import type { Product } from '../types'
 import { Modal } from './Modal'
 
 interface SearchModalProps {
-  products: Product[]
+  index: ReturnType<typeof indexCatalog>
+  catalogMode: 'connecting' | 'live' | 'offline'
+  initialQuery: string
   onClose: () => void
-  onProduct: (product: Product) => void
-  onCategory: (category: Category) => void
+  onSearch: (query: string, product?: Product) => void
 }
 
-export function SearchModal({ products, onClose, onProduct, onCategory }: SearchModalProps) {
-  const [query, setQuery] = useState('')
-  const results = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) return products.slice(0, 4)
-    return products.filter((product) => `${product.name} ${product.brand || ''} ${product.category} ${product.tagline} ${product.fitment.join(' ')}`.toLowerCase().includes(normalized)).slice(0, 8)
-  }, [products, query])
+export function SearchModal({ index, catalogMode, initialQuery, onClose, onSearch }: SearchModalProps) {
+  const [query, setQuery] = useState(initialQuery)
+  const matches = useMemo(() => searchCatalog(index, query), [index, query])
+  const suggestions = matches.slice(0, 4)
+  const hasQuery = Boolean(query.trim())
+  const updating = catalogMode === 'connecting'
+  const action = !hasQuery ? 'Browse all products' : updating ? 'Search the catalogue' : `View ${matches.length} ${matches.length === 1 ? 'result' : 'results'}`
+  const resultStatus = updating ? 'Updating catalogue…' : hasQuery ? `${matches.length} matching ${matches.length === 1 ? 'product' : 'products'}` : 'From the catalogue'
 
   return (
-    <Modal title="Search Cartunez." eyebrow="Find your next upgrade" onClose={onClose} className="search-modal">
+    <Modal title="Search products" onClose={onClose} className="search-modal">
       <div className="search-modal-body">
-        <label className="search-field"><Search size={20} /><input autoFocus aria-label="Search products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products, brands or your vehicle…" /><kbd>ESC</kbd></label>
-        {!query && <div className="popular-searches"><span>Popular:</span>{['JBL', 'Tiago', 'LED', 'Fronx'].map((term) => <button key={term} onClick={() => setQuery(term)}>{term}</button>)}</div>}
-        <div className="search-results">
-          <div className="search-results-label">{query ? `${results.length} matching products` : 'From the catalogue'}</div>
-          {results.length ? results.map((product) => (
-            <button className="search-result" key={product.id} onClick={() => { onClose(); onProduct(product) }}>
-              <span className="search-result-icon"><img src={getProductImage(product)} alt="" /></span>
-              <span><strong>{product.name}</strong><small>{product.tagline}</small></span>
-              <b>{formatPrice(product.price)}</b><ArrowUpRight size={16} />
-            </button>
-          )) : <div className="no-results">No products found. Try a brand, department or vehicle name.<button onClick={() => setQuery('')}>Clear search</button></div>}
-        </div>
-        <div className="search-categories">{categories.map((category) => <button key={category.id} onClick={() => { onClose(); onCategory(category.id) }}>{category.name} <ArrowUpRight size={13} /></button>)}</div>
+        <form role="search" onSubmit={(event) => { event.preventDefault(); onSearch(query) }}>
+          <label className="search-field">
+            <Search size={20} aria-hidden="true" />
+            <input data-dialog-autofocus type="search" aria-label="Search products" value={query}
+              onChange={(event) => setQuery(event.target.value)} placeholder="Product, vehicle or part number" />
+          </label>
+          <div className="search-results">
+            <div className="search-results-label" role="status">{resultStatus}</div>
+            {suggestions.map((product) => (
+              <button className="search-result" type="button" key={product.id} onClick={() => onSearch(query, product)}>
+                {product.image && <span className="search-result-icon"><img src={product.image} alt="" /></span>}
+                <span><strong>{product.name}</strong><small>{product.sku}</small></span>
+                <b>{formatPrice(product.price)}</b><ArrowUpRight size={16} aria-hidden="true" />
+              </button>
+            ))}
+            {!updating && !suggestions.length && <p className="no-results">Try a shorter name, the vehicle model or the part number.</p>}
+          </div>
+          {(updating || matches.length > 0) && <button className="button search-show-all" type="submit">{action}<ArrowRight size={16} /></button>}
+        </form>
       </div>
     </Modal>
   )
